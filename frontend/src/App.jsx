@@ -1,4 +1,5 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import {  HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import Layout from './components/layout/Layout';
@@ -14,10 +15,55 @@ import Ventas from './pages/ventas/Ventas';
 import Caja from './pages/caja/Caja';
 import Reportes from './pages/reportes/Reportes';
 import POS from './pages/pos/Pos';
+import InitialSetup from './pages/config/InitialSetup';
+import api from './services/api';
 
 function App() {
+  const [isConfigured, setIsConfigured] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    checkConfig();
+  }, []);
+
+  const checkConfig = async () => {
+    try {
+      const response = await api.get('/api/config/check');
+      setIsConfigured(response.data.configured);
+    } catch (error) {
+      console.error('Error al verificar configuración:', error);
+      setIsConfigured(false);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleConfigComplete = () => {
+  
+  setIsConfigured(true);
+  setLoading(false);
+};
+
+  // Pantalla de carga
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-blue-600 mx-auto"></div>
+          <p className="mt-4 text-gray-700 font-medium text-lg">Iniciando Verax...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Si no está configurado, mostrar pantalla de configuración inicial
+  if (!isConfigured) {
+    return <InitialSetup onConfigComplete={handleConfigComplete} />;
+  }
+
+  // Aplicación normal (ya configurada)
   return (
-    <BrowserRouter>
+    <HashRouter>
       <AuthProvider>
         <Routes>
           {/* Ruta pública */}
@@ -164,7 +210,7 @@ function App() {
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </AuthProvider>
-    </BrowserRouter>
+    </HashRouter>
   );
 }
 

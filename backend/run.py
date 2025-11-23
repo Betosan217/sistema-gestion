@@ -1,7 +1,6 @@
 """
 Archivo principal para ejecutar la aplicación Flask.
-Este archivo inicializa y ejecuta el servidor de desarrollo.
-MODIFICADO PARA SOPORTAR ELECTRON
+MODIFICADO PARA SOPORTAR CONFIGURACIÓN DINÁMICA
 """
 
 import os
@@ -9,14 +8,37 @@ import sys
 from app import create_app
 from dotenv import load_dotenv
 
+# Importar el gestor de configuración
+try:
+    from app.utils.config_manager import ConfigManager
+except ImportError:
+    ConfigManager = None
+
 # Si estamos en un ejecutable de PyInstaller
 if getattr(sys, 'frozen', False):
-    # Estamos en un ejecutable empaquetado
     bundle_dir = sys._MEIPASS
-    # Cargar .env desde el directorio del ejecutable
-    env_path = os.path.join(bundle_dir, '.env')
-    if os.path.exists(env_path):
-        load_dotenv(env_path)
+    
+    # Intentar cargar configuración desde AppData
+    if ConfigManager:
+        config_mgr = ConfigManager()
+        custom_config = config_mgr.get_env_from_config()
+        
+        if custom_config:
+            # Aplicar configuración personalizada
+            for key, value in custom_config.items():
+                os.environ[key] = value
+            print("[OK] Configuracion cargada desde AppData")
+        else:
+            # Usar .env por defecto (del bundle)
+            env_path = os.path.join(bundle_dir, '.env')
+            if os.path.exists(env_path):
+                load_dotenv(env_path)
+                print("[OK] Usando configuracion por defecto")
+    else:
+        # Fallback al .env del bundle
+        env_path = os.path.join(bundle_dir, '.env')
+        if os.path.exists(env_path):
+            load_dotenv(env_path)
 else:
     # Estamos en desarrollo
     load_dotenv()
@@ -26,23 +48,20 @@ env = os.environ.get('FLASK_ENV', 'development')
 app = create_app(env)
 
 if __name__ == '__main__':
-    # Obtener host y puerto de las variables de entorno
     host = os.environ.get('FLASK_HOST', '127.0.0.1')
     port = int(os.environ.get('FLASK_PORT', 5000))
     
-    # Determinar si estamos en producción (empaquetado)
     is_production = getattr(sys, 'frozen', False)
     debug_mode = not is_production
     
-    # Ejecutar el servidor
     print(f"\n{'='*60}")
-    print(f"🚀 Servidor Flask iniciando en http://{host}:{port}")
-    print(f"📦 Modo: {'Producción (Empaquetado)' if is_production else 'Desarrollo'}")
+    print(f"[INICIO] Servidor Flask iniciando en http://{host}:{port}")
+    print(f"[INFO] Modo: {'Produccion (Empaquetado)' if is_production else 'Desarrollo'}")
     print(f"{'='*60}\n")
     
     app.run(
         host=host,
         port=port,
         debug=debug_mode,
-        use_reloader=False  # Desactivar reloader en producción
+        use_reloader=False
     )

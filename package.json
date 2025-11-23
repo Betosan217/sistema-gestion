@@ -1,9 +1,9 @@
 {
-  "name": "sistema-gestion",
+  "name": "verax",
   "version": "1.0.0",
-  "description": "Sistema de Gestión de Inventario - Instalador",
+  "description": "Sistema de Gestión de Inventario - Instalador de Verax",
   "main": "electron/main.js",
-  "author": "Tu Nombre",
+  "author": "Norberto, Christian, Frans´cinny",
   "license": "MIT",
   "scripts": {
     "build:frontend": "cd frontend && npm run build",
@@ -16,8 +16,8 @@
     "dist:linux": "npm run build:all && electron-builder --linux"
   },
   "build": {
-    "appId": "com.tuempresa.sistema-gestion",
-    "productName": "Sistema Gestión",
+    "appId": "com.udeo.sistema-gestion",
+    "productName": "Sistema Verax",
     "directories": {
       "output": "dist-installers",
       "buildResources": "electron/assets"
@@ -28,7 +28,7 @@
     ],
     "extraResources": [
       {
-        "from": "dist/sistema-gestion-backend",
+        "from": "dist/verax-backend",
         "to": "backend",
         "filter": ["**/*"]
       },
@@ -52,7 +52,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Sistema Gestión"
+      "shortcutName": "Sistema Verax"
     },
     "mac": {
       "target": "dmg",

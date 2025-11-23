@@ -7,6 +7,7 @@ const { app, BrowserWindow, dialog } = require('electron');
 const path = require('path');
 const { spawn } = require('child_process');
 const axios = require('axios');
+const fs = require('fs');
 
 let mainWindow;
 let flaskProcess;
@@ -19,17 +20,24 @@ function getFlaskExecutablePath() {
     // En producción (app empaquetada)
     const platform = process.platform;
     const execName = platform === 'win32' 
-      ? 'sistema-gestion-backend.exe' 
-      : 'sistema-gestion-backend';
+      ? 'verax-backend.exe' 
+      : 'verax-backend';
     
-    return path.join(
+    const flaskPath = path.join(
       process.resourcesPath,
       'backend',
       execName
     );
+    
+    console.log('📂 Ruta del backend (producción):', flaskPath);
+    console.log('📂 Existe el archivo:', fs.existsSync(flaskPath));
+    
+    return flaskPath;
   } else {
     // En desarrollo
-    return path.join(__dirname, '..', 'backend', 'run.py');
+    const flaskPath = path.join(__dirname, '..', 'backend', 'run.py');
+    console.log('📂 Ruta del backend (desarrollo):', flaskPath);
+    return flaskPath;
   }
 }
 
@@ -39,11 +47,19 @@ function startFlaskServer() {
     const flaskPath = getFlaskExecutablePath();
     
     console.log('🔄 Iniciando servidor Flask...');
-    console.log('📂 Ruta del ejecutable:', flaskPath);
+
+    // Verificar que el ejecutable exista
+    if (app.isPackaged && !fs.existsSync(flaskPath)) {
+      const error = new Error(`No se encontró el ejecutable del backend en: ${flaskPath}`);
+      console.error('❌', error.message);
+      reject(error);
+      return;
+    }
 
     try {
       if (app.isPackaged) {
         // Ejecutar el binario empaquetado
+        console.log('🚀 Ejecutando backend empaquetado...');
         flaskProcess = spawn(flaskPath, [], {
           cwd: path.dirname(flaskPath),
           env: {
@@ -55,6 +71,7 @@ function startFlaskServer() {
         });
       } else {
         // En desarrollo, ejecutar con Python
+        console.log('🚀 Ejecutando backend en modo desarrollo...');
         flaskProcess = spawn('python', [flaskPath], {
           cwd: path.join(__dirname, '..', 'backend'),
         });
@@ -89,7 +106,7 @@ function startFlaskServer() {
 
 // Verificar si Flask está listo para recibir peticiones
 function checkFlaskReady(resolve, reject, attempts = 0) {
-  const maxAttempts = 30;
+  const maxAttempts = 60;
   
   if (attempts >= maxAttempts) {
     reject(new Error('Flask no respondió a tiempo'));
@@ -126,10 +143,14 @@ function createWindow() {
 
   // Cargar la aplicación React
   if (app.isPackaged) {
-    // En producción, cargar el build de React
-    mainWindow.loadFile(path.join(__dirname, '..', 'frontend-build', 'index.html'));
+    // ✅ CORREGIDO: En producción, cargar el build de React desde resources
+    const frontendPath = path.join(process.resourcesPath, 'frontend-build', 'index.html');
+    console.log('📂 Cargando frontend desde:', frontendPath);
+    console.log('📂 Existe el archivo:', fs.existsSync(frontendPath));
+    mainWindow.loadFile(frontendPath);
   } else {
     // En desarrollo, cargar desde Vite
+    console.log('📂 Cargando frontend desde Vite (desarrollo)');
     mainWindow.loadURL('http://localhost:5173');
     mainWindow.webContents.openDevTools(); // Abrir DevTools en desarrollo
   }
@@ -156,6 +177,10 @@ function stopFlaskServer() {
 // Evento cuando Electron está listo
 app.on('ready', async () => {
   try {
+    console.log('🚀 Iniciando Verax...');
+    console.log('📦 App empaquetada:', app.isPackaged);
+    console.log('📂 resourcesPath:', process.resourcesPath);
+    
     await startFlaskServer();
     createWindow();
   } catch (error) {

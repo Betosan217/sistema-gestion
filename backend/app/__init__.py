@@ -26,6 +26,7 @@ def create_app(config_name='development'):
         Flask: Instancia de la aplicación Flask configurada
     """
     
+        
     app = Flask(__name__)
     
     # Cargar configuración
@@ -51,7 +52,6 @@ def create_app(config_name='development'):
         
         # Crear todas las tablas
         db.create_all()
-        
         print("Modelos cargados correctamente")
         
         # Registrar blueprints
@@ -67,6 +67,9 @@ def create_app(config_name='development'):
         from app.routes.gastos import bp as gastos_bp
         from app.routes.reportes import bp as reportes_bp
         from app.routes.pos import bp as pos_bp
+        from app.routes.config import bp as config_bp
+       
+        
         
 
         app.register_blueprint(auth_bp)
@@ -81,6 +84,7 @@ def create_app(config_name='development'):
         app.register_blueprint(gastos_bp)
         app.register_blueprint(reportes_bp)
         app.register_blueprint(pos_bp)
+        app.register_blueprint(config_bp)
         
         print("Rutas registradas correctamente")
     

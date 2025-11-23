@@ -1,9 +1,9 @@
 {
-  "name": "sistema-gestion-electron",
+  "name": "verax-electron",
   "version": "1.0.0",
-  "description": "Sistema de Gestión de Inventario",
+  "description": "Sistema de Verax",
   "main": "main.js",
-  "author": "Tu Nombre",
+  "author": "Norberto, Christian, Frans´cinny",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
