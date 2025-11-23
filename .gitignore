@@ -1,0 +1,67 @@
+# ============================================
+# FRONTEND (React/Vite)
+# ============================================
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# ============================================
+# BACKEND (Python/Flask)
+# ============================================
+# Entornos virtuales
+backend/venv/
+backend/env/
+venv/
+env/
+
+# Archivos de Python
+backend/__pycache__/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Variables de entorno (CRÍTICO)
+backend/.env
+.env
+*.env
+
+# Base de datos
+backend/*.db
+backend/*.sqlite
+backend/*.sqlite3
+*.db
+*.sqlite
+
+# Archivos de IDEs
+*.pyc
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ============================================
+# GENERAL
+# ============================================
+.DS_Store
+Thumbs.db
