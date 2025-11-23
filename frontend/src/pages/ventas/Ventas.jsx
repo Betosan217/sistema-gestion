@@ -1,25 +1,21 @@
 /**
  * Módulo de Ventas
- * Registro de ventas a clientes con métodos de pago y devoluciones
+ * Historial de ventas con opciones de devolución y anulación
  */
 
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import Table from '../../components/common/Table';
 import Modal from '../../components/common/Modal';
 import Alert from '../../components/common/Alert';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import ventasService from '../../services/ventasService';
 import clientesService from '../../services/clientesService';
-import productosService from '../../services/productosService';
 
 const Ventas = () => {
   const { user, token } = useAuth();
   const [ventas, setVentas] = useState([]);
   const [clientes, setClientes] = useState([]);
-  const [productos, setProductos] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [modalOpen, setModalOpen] = useState(false);
   const [modalDetalle, setModalDetalle] = useState(false);
   const [modalDevolucion, setModalDevolucion] = useState(false);
   const [ventaDetalle, setVentaDetalle] = useState(null);
@@ -42,65 +38,19 @@ const Ventas = () => {
     pages: 1
   });
 
-  // Formulario de venta
-  const [formVenta, setFormVenta] = useState({
-    id_cliente: '',
-    metodo_pago: 'efectivo',
-    referencia_pago: '',
-    observaciones: ''
-  });
-
-  // Lista temporal de productos
-  const [productosVenta, setProductosVenta] = useState([]);
-
-  // Formulario para agregar producto
-  const [formProducto, setFormProducto] = useState({
-    id_producto: '',
-    id_variante: '',
-    cantidad: '',
-    precio_unitario: '',
-    descuento: '0'
-  });
-
-  // Producto seleccionado
-  const [productoSeleccionado, setProductoSeleccionado] = useState(null);
-  const [variantes, setVariantes] = useState([]);
-
-  // Búsqueda de productos
-  const [buscarProducto, setBuscarProducto] = useState('');
-  const [productosFiltrados, setProductosFiltrados] = useState([]);
-
   // Devolución
   const [productosDevolver, setProductosDevolver] = useState([]);
   const [motivoDevolucion, setMotivoDevolucion] = useState('');
 
-  const [errors, setErrors] = useState({});
-
   useEffect(() => {
     if (!token) return;
     cargarClientes();
-    cargarProductos();
   }, [token]);
 
   useEffect(() => {
     if (!token) return;
     cargarVentas();
   }, [token, pagination.page, filtroCliente, filtroMetodoPago, fechaDesde, fechaHasta]);
-
-  useEffect(() => {
-    // Filtrar productos mientras se escribe
-    if (!token) return;
-    if (buscarProducto.trim()) {
-      const busqueda = buscarProducto.toLowerCase();
-      const filtrados = productos.filter(p =>
-        p.nombre_producto.toLowerCase().includes(busqueda) ||
-        p.codigo_producto.toLowerCase().includes(busqueda)
-      ).slice(0, 10);
-      setProductosFiltrados(filtrados);
-    } else {
-      setProductosFiltrados([]);
-    }
-  }, [token, buscarProducto, productos]);
 
   // Cargar clientes
   const cargarClientes = async () => {
@@ -111,18 +61,6 @@ const Ventas = () => {
       }
     } catch (error) {
       console.error('Error al cargar clientes:', error);
-    }
-  };
-
-  // Cargar productos
-  const cargarProductos = async () => {
-    try {
-      const response = await productosService.listar(1, 1000);
-      if (response.success) {
-        setProductos(response.data);
-      }
-    } catch (error) {
-      console.error('Error al cargar productos:', error);
     }
   };
 
@@ -156,196 +94,6 @@ const Ventas = () => {
     setTimeout(() => setAlert(null), 5000);
   };
 
-  // Abrir modal para nueva venta
-  const handleNuevaVenta = () => {
-    setFormVenta({
-      id_cliente: '',
-      metodo_pago: 'efectivo',
-      referencia_pago: '',
-      observaciones: ''
-    });
-    setProductosVenta([]);
-    setFormProducto({
-      id_producto: '',
-      id_variante: '',
-      cantidad: '',
-      precio_unitario: '',
-      descuento: '0'
-    });
-    setProductoSeleccionado(null);
-    setVariantes([]);
-    setBuscarProducto('');
-    setProductosFiltrados([]);
-    setErrors({});
-    setModalOpen(true);
-  };
-
-  // Seleccionar producto desde búsqueda
-  const seleccionarProducto = async (producto) => {
-    setProductoSeleccionado(producto);
-    setBuscarProducto('');
-    setProductosFiltrados([]);
-    
-    setFormProducto(prev => ({
-      ...prev,
-      id_producto: producto.id_producto,
-      precio_unitario: producto.precio_venta || ''
-    }));
-
-    // Cargar variantes si tiene
-    if (producto.tiene_variantes) {
-      try {
-        const response = await productosService.listarVariantes(producto.id_producto);
-        if (response.success) {
-          setVariantes(response.data);
-        }
-      } catch (error) {
-        console.error('Error al cargar variantes:', error);
-      }
-    } else {
-      setVariantes([]);
-      setFormProducto(prev => ({ ...prev, id_variante: '' }));
-    }
-  };
-
-  // Agregar producto a la lista temporal
-  const agregarProducto = () => {
-    if (!productoSeleccionado) {
-      mostrarAlerta('error', 'Seleccione un producto');
-      return;
-    }
-
-    if (!formProducto.cantidad || parseInt(formProducto.cantidad) <= 0) {
-      mostrarAlerta('error', 'La cantidad debe ser mayor a 0');
-      return;
-    }
-
-    if (!formProducto.precio_unitario || parseFloat(formProducto.precio_unitario) <= 0) {
-      mostrarAlerta('error', 'Ingrese un precio válido');
-      return;
-    }
-
-    // Validar variante si el producto la requiere
-    if (productoSeleccionado.tiene_variantes && !formProducto.id_variante) {
-      mostrarAlerta('error', 'Seleccione una variante');
-      return;
-    }
-
-    // Verificar stock
-    const cantidad = parseInt(formProducto.cantidad);
-    const stockDisponible = productoSeleccionado.tiene_variantes 
-      ? (variantes.find(v => v.id_variante === parseInt(formProducto.id_variante))?.stock_actual || 0)
-      : productoSeleccionado.stock_actual;
-
-    if (cantidad > stockDisponible) {
-      mostrarAlerta('error', `Stock insuficiente. Disponible: ${stockDisponible}`);
-      return;
-    }
-
-    const precioUnitario = parseFloat(formProducto.precio_unitario);
-    const descuento = parseFloat(formProducto.descuento) || 0;
-    const subtotal = (cantidad * precioUnitario) - descuento;
-
-    if (subtotal < 0) {
-      mostrarAlerta('error', 'El descuento no puede ser mayor al subtotal');
-      return;
-    }
-
-    const varianteSeleccionada = variantes.find(v => v.id_variante === parseInt(formProducto.id_variante));
-
-    const nuevoProducto = {
-      id_temporal: Date.now(),
-      id_producto: productoSeleccionado.id_producto,
-      nombre_producto: productoSeleccionado.nombre_producto,
-      id_variante: formProducto.id_variante || null,
-      nombre_variante: varianteSeleccionada?.nombre_variante || null,
-      cantidad,
-      precio_unitario: precioUnitario,
-      descuento,
-      subtotal
-    };
-
-    setProductosVenta([...productosVenta, nuevoProducto]);
-
-    // Limpiar formulario
-    setFormProducto({
-      id_producto: '',
-      id_variante: '',
-      cantidad: '',
-      precio_unitario: '',
-      descuento: '0'
-    });
-    setProductoSeleccionado(null);
-    setVariantes([]);
-    setBuscarProducto('');
-    mostrarAlerta('success', 'Producto agregado a la lista');
-  };
-
-  // Eliminar producto de la lista
-  const eliminarProductoLista = (idTemporal) => {
-    setProductosVenta(productosVenta.filter(p => p.id_temporal !== idTemporal));
-  };
-
-  // Calcular totales
-  const calcularSubtotal = () => {
-    return productosVenta.reduce((total, p) => total + (p.cantidad * p.precio_unitario), 0);
-  };
-
-  const calcularDescuentoTotal = () => {
-    return productosVenta.reduce((total, p) => total + p.descuento, 0);
-  };
-
-  const calcularTotal = () => {
-    return calcularSubtotal() - calcularDescuentoTotal();
-  };
-
-  // Registrar venta
-  const handleRegistrarVenta = async () => {
-    if (!formVenta.metodo_pago) {
-      mostrarAlerta('error', 'Seleccione un método de pago');
-      return;
-    }
-
-    if (['tarjeta', 'transferencia'].includes(formVenta.metodo_pago) && !formVenta.referencia_pago.trim()) {
-      mostrarAlerta('error', `Ingrese el número de ${formVenta.metodo_pago === 'tarjeta' ? 'autorización' : 'transacción'}`);
-      return;
-    }
-
-    if (productosVenta.length === 0) {
-      mostrarAlerta('error', 'Agregue al menos un producto');
-      return;
-    }
-
-    try {
-      setGuardando(true);
-
-      const detalles = productosVenta.map(p => ({
-        id_producto: p.id_producto,
-        id_variante: p.id_variante,
-        cantidad: p.cantidad,
-        precio_unitario: p.precio_unitario,
-        descuento: p.descuento
-      }));
-
-      const datosVenta = {
-        id_cliente: formVenta.id_cliente || null,
-        metodo_pago: formVenta.metodo_pago,
-        referencia_pago: formVenta.referencia_pago || null,
-        observaciones: formVenta.observaciones,
-        detalles
-      };
-
-      await ventasService.crear(datosVenta);
-      mostrarAlerta('success', 'Venta registrada exitosamente');
-      setModalOpen(false);
-      cargarVentas();
-    } catch (error) {
-      mostrarAlerta('error', error.message || 'Error al registrar venta');
-    } finally {
-      setGuardando(false);
-    }
-  };
-
   // Ver detalle de venta
   const verDetalle = async (venta) => {
     try {
@@ -361,7 +109,6 @@ const Ventas = () => {
 
   // Abrir modal de devolución
   const abrirModalDevolucion = async (venta) => {
-    // Verificar que no sea mayor a 30 días
     const fechaVenta = new Date(venta.fecha_venta);
     const hoy = new Date();
     const diasDiferencia = Math.floor((hoy - fechaVenta) / (1000 * 60 * 60 * 24));
@@ -523,9 +270,14 @@ const Ventas = () => {
       key: 'activo',
       label: 'Estado',
       render: (row) => (
-        <span className={`inline-flex px-2 py-1 text-xs rounded-full ${
-          row.activo ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-600'
+        <span className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-full ${
+          row.activo 
+            ? 'bg-gradient-to-r from-teal-50 to-cyan-50 text-[#16C79A] border border-teal-200' 
+            : 'bg-gradient-to-r from-red-50 to-rose-50 text-red-600 border border-red-200'
         }`}>
+          <span className={`w-1.5 h-1.5 rounded-full ${
+            row.activo ? 'bg-gradient-to-br from-[#16C79A] to-teal-600' : 'bg-red-500'
+          }`}></span>
           {row.activo ? 'Activa' : 'Anulada'}
         </span>
       )
@@ -537,20 +289,14 @@ const Ventas = () => {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900">Ventas</h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Gestiona las ventas a clientes
+          <h1 className="text-3xl font-bold bg-gradient-to-r from-[#19456B] to-[#16C79A] bg-clip-text text-transparent">
+            Historial de Ventas
+          </h1>
+          <p className="text-sm text-gray-500 mt-1 flex items-center gap-2">
+            <span className="w-1 h-1 rounded-full bg-[#16C79A]"></span>
+            Consulta y gestiona las ventas realizadas
           </p>
         </div>
-        <button
-          onClick={handleNuevaVenta}
-          className="inline-flex items-center px-4 py-2 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-gray-900 hover:bg-gray-800 transition-colors"
-        >
-          <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-          </svg>
-          Nueva Venta
-        </button>
       </div>
 
       {/* Alertas */}
@@ -563,118 +309,124 @@ const Ventas = () => {
       )}
 
       {/* Filtros */}
-      <div className="bg-white border border-gray-200 rounded-lg p-4">
+      <div className="bg-gradient-to-br from-white via-teal-50/10 to-white border border-teal-100/50 rounded-xl p-5 shadow-sm">
+        <h3 className="text-sm font-bold text-gray-900 mb-4 flex items-center gap-2">
+          <span className="w-1 h-4 bg-gradient-to-b from-[#16C79A] to-teal-600 rounded-full"></span>
+          Filtros de Búsqueda
+        </h3>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           {/* Filtro Cliente */}
-          <select
-            value={filtroCliente}
-            onChange={(e) => {
-              setFiltroCliente(e.target.value);
-              setPagination(prev => ({ ...prev, page: 1 }));
-            }}
-            className="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900 focus:border-transparent"
-          >
-            <option value="">Todos los clientes</option>
-            {clientes.map(cli => (
-              <option key={cli.id_cliente} value={cli.id_cliente}>
-                {cli.nombre_completo}
-              </option>
-            ))}
-          </select>
+          <div>
+            <label className="block text-xs font-semibold text-gray-600 mb-2 uppercase tracking-wider">Cliente</label>
+            <select
+              value={filtroCliente}
+              onChange={(e) => {
+                setFiltroCliente(e.target.value);
+                setPagination(prev => ({ ...prev, page: 1 }));
+              }}
+              className="block w-full px-4 py-2.5 border border-teal-200 rounded-xl focus:ring-2 focus:ring-[#16C79A] focus:border-transparent transition-all duration-200 bg-white"
+            >
+              <option value="">Todos los clientes</option>
+              {clientes.map(cli => (
+                <option key={cli.id_cliente} value={cli.id_cliente}>
+                  {cli.nombre_completo}
+                </option>
+              ))}
+            </select>
+          </div>
 
           {/* Filtro Método de Pago */}
-          <select
-            value={filtroMetodoPago}
-            onChange={(e) => {
-              setFiltroMetodoPago(e.target.value);
-              setPagination(prev => ({ ...prev, page: 1 }));
-            }}
-            className="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900 focus:border-transparent"
-          >
-            <option value="">Todos los métodos</option>
-            <option value="efectivo">Efectivo</option>
-            <option value="tarjeta">Tarjeta</option>
-            <option value="transferencia">Transferencia</option>
-          </select>
+          <div>
+            <label className="block text-xs font-semibold text-gray-600 mb-2 uppercase tracking-wider">Método de Pago</label>
+            <select
+              value={filtroMetodoPago}
+              onChange={(e) => {
+                setFiltroMetodoPago(e.target.value);
+                setPagination(prev => ({ ...prev, page: 1 }));
+              }}
+              className="block w-full px-4 py-2.5 border border-teal-200 rounded-xl focus:ring-2 focus:ring-[#16C79A] focus:border-transparent transition-all duration-200 bg-white"
+            >
+              <option value="">Todos los métodos</option>
+              <option value="efectivo">Efectivo</option>
+              <option value="tarjeta">Tarjeta</option>
+              <option value="transferencia">Transferencia</option>
+            </select>
+          </div>
 
           {/* Fecha Desde */}
-          <input
-            type="date"
-            value={fechaDesde}
-            onChange={(e) => {
-              setFechaDesde(e.target.value);
-              setPagination(prev => ({ ...prev, page: 1 }));
-            }}
-            className="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900 focus:border-transparent"
-            placeholder="Desde"
-          />
+          <div>
+            <label className="block text-xs font-semibold text-gray-600 mb-2 uppercase tracking-wider">Desde</label>
+            <input
+              type="date"
+              value={fechaDesde}
+              onChange={(e) => {
+                setFechaDesde(e.target.value);
+                setPagination(prev => ({ ...prev, page: 1 }));
+              }}
+              className="block w-full px-4 py-2.5 border border-teal-200 rounded-xl focus:ring-2 focus:ring-[#16C79A] focus:border-transparent transition-all duration-200 bg-white"
+            />
+          </div>
 
           {/* Fecha Hasta */}
-          <input
-            type="date"
-            value={fechaHasta}
-            onChange={(e) => {
-              setFechaHasta(e.target.value);
-              setPagination(prev => ({ ...prev, page: 1 }));
-            }}
-            className="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900 focus:border-transparent"
-            placeholder="Hasta"
-          />
+          <div>
+            <label className="block text-xs font-semibold text-gray-600 mb-2 uppercase tracking-wider">Hasta</label>
+            <input
+              type="date"
+              value={fechaHasta}
+              onChange={(e) => {
+                setFechaHasta(e.target.value);
+                setPagination(prev => ({ ...prev, page: 1 }));
+              }}
+              className="block w-full px-4 py-2.5 border border-teal-200 rounded-xl focus:ring-2 focus:ring-[#16C79A] focus:border-transparent transition-all duration-200 bg-white"
+            />
+          </div>
         </div>
       </div>
 
       {/* Tabla */}
-      <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
+      <div className="bg-gradient-to-br from-white via-teal-50/10 to-white border border-teal-100/50 rounded-xl overflow-hidden shadow-lg">
         {loading ? (
           <div className="flex items-center justify-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-2 border-gray-300 border-t-gray-900"></div>
+            <LoadingSpinner />
           </div>
         ) : ventas.length === 0 ? (
-          <div className="text-center py-12">
-            <svg
-              className="mx-auto h-12 w-12 text-gray-400"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={1.5}
-                d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
-              />
-            </svg>
-            <p className="mt-2 text-sm text-gray-500">No hay ventas registradas</p>
+          <div className="text-center py-16">
+            <div className="w-16 h-16 bg-gradient-to-br from-gray-100 to-gray-50 rounded-xl flex items-center justify-center mx-auto mb-4">
+              <svg className="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+              </svg>
+            </div>
+            <p className="text-sm font-medium text-gray-500">No hay ventas registradas</p>
           </div>
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
+              <table className="min-w-full divide-y divide-teal-100">
+                <thead className="bg-gradient-to-r from-teal-50 via-cyan-50 to-teal-50">
                   <tr>
                     {columns.map((col) => (
-                      <th key={col.key} className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      <th key={col.key} className="px-6 py-2 text-left text-xs font-bold text-[#19456B] uppercase tracking-wider">
                         {col.label}
                       </th>
                     ))}
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-4 text-right text-xs font-bold text-[#19456B] uppercase tracking-wider">
                       Acciones
                     </th>
                   </tr>
                 </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
+                <tbody className="bg-white divide-y divide-teal-50">
                   {ventas.map((venta) => (
-                    <tr key={venta.id_venta} className="hover:bg-gray-50 transition-colors">
+                    <tr key={venta.id_venta} className="hover:bg-gradient-to-r hover:from-teal-50/50 hover:to-cyan-50/50 transition-all duration-200 group">
                       {columns.map((column) => (
                         <td key={column.key} className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                           {column.render ? column.render(venta) : venta[column.key]}
                         </td>
                       ))}
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        <div className="flex items-center justify-end space-x-2">
+                        <div className="flex items-center justify-end gap-2">
                           <button
                             onClick={() => verDetalle(venta)}
-                            className="p-1 text-blue-600 hover:text-blue-800 rounded transition-colors"
+                            className="p-2 text-[#16C79A] hover:bg-gradient-to-r hover:from-teal-50 hover:to-cyan-50 rounded-lg transition-all duration-200 hover:scale-110"
                             title="Ver detalle"
                           >
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -686,7 +438,7 @@ const Ventas = () => {
                             <>
                               <button
                                 onClick={() => abrirModalDevolucion(venta)}
-                                className="p-1 text-amber-600 hover:text-amber-800 rounded transition-colors"
+                                className="p-2 text-amber-600 hover:bg-gradient-to-r hover:from-amber-50 hover:to-yellow-50 rounded-lg transition-all duration-200 hover:scale-110"
                                 title="Registrar devolución"
                               >
                                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -695,7 +447,7 @@ const Ventas = () => {
                               </button>
                               <button
                                 onClick={() => handleAnular(venta)}
-                                className="p-1 text-red-600 hover:text-red-800 rounded transition-colors"
+                                className="p-2 text-red-600 hover:bg-gradient-to-r hover:from-red-50 hover:to-rose-50 rounded-lg transition-all duration-200 hover:scale-110"
                                 title="Anular venta"
                               >
                                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -713,26 +465,26 @@ const Ventas = () => {
             </div>
 
             {/* Paginación */}
-            <div className="px-6 py-4 border-t border-gray-200">
+            <div className="px-6 py-4 border-t border-teal-100 bg-gradient-to-r from-teal-50/30 via-cyan-50/30 to-teal-50/30">
               <div className="flex items-center justify-between">
-                <p className="text-sm text-gray-500">
-                  Mostrando {ventas.length} de {pagination.total} ventas
+                <p className="text-sm text-gray-600 font-medium">
+                  Mostrando <span className="text-[#16C79A] font-bold">{ventas.length}</span> de <span className="text-[#16C79A] font-bold">{pagination.total}</span> ventas
                 </p>
-                <div className="flex space-x-2">
+                <div className="flex gap-2">
                   <button
                     onClick={() => setPagination(prev => ({ ...prev, page: prev.page - 1 }))}
                     disabled={pagination.page === 1}
-                    className="px-3 py-1 border border-gray-300 rounded-lg text-sm hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    className="px-4 py-2 border border-teal-200 rounded-lg text-sm font-medium text-[#19456B] hover:bg-gradient-to-r hover:from-teal-50 hover:to-cyan-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 hover:scale-105"
                   >
                     Anterior
                   </button>
-                  <span className="px-3 py-1 text-sm text-gray-700">
-                    Página {pagination.page} de {pagination.pages}
+                  <span className="px-4 py-2 text-sm font-medium text-gray-700 flex items-center gap-2">
+                    Página <span className="text-[#16C79A] font-bold">{pagination.page}</span> de <span className="text-[#16C79A] font-bold">{pagination.pages}</span>
                   </span>
                   <button
                     onClick={() => setPagination(prev => ({ ...prev, page: prev.page + 1 }))}
                     disabled={pagination.page >= pagination.pages}
-                    className="px-3 py-1 border border-gray-300 rounded-lg text-sm hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    className="px-4 py-2 border border-teal-200 rounded-lg text-sm font-medium text-[#19456B] hover:bg-gradient-to-r hover:from-teal-50 hover:to-cyan-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 hover:scale-105"
                   >
                     Siguiente
                   </button>
@@ -742,299 +494,6 @@ const Ventas = () => {
           </>
         )}
       </div>
-
-      {/* Modal de Nueva Venta */}
-      <Modal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title="Nueva Venta"
-        size="xl"
-      >
-        <div className="space-y-4">
-          {/* Cliente y Método de Pago */}
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Cliente
-              </label>
-              <select
-                value={formVenta.id_cliente}
-                onChange={(e) => setFormVenta(prev => ({ ...prev, id_cliente: e.target.value }))}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900 focus:border-transparent"
-              >
-                <option value="">Consumidor Final</option>
-                {clientes.map(cli => (
-                  <option key={cli.id_cliente} value={cli.id_cliente}>
-                    {cli.nombre_completo} - {cli.nit || 'C/F'}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Método de Pago <span className="text-red-500">*</span>
-              </label>
-              <select
-                value={formVenta.metodo_pago}
-                onChange={(e) => setFormVenta(prev => ({ ...prev, metodo_pago: e.target.value, referencia_pago: '' }))}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900 focus:border-transparent"
-              >
-                <option value="efectivo">Efectivo</option>
-                <option value="tarjeta">Tarjeta</option>
-                <option value="transferencia">Transferencia</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Referencia de Pago (solo si no es efectivo) */}
-          {['tarjeta', 'transferencia'].includes(formVenta.metodo_pago) && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                {formVenta.metodo_pago === 'tarjeta' ? 'Número de Autorización' : 'Número de Transacción'} <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={formVenta.referencia_pago}
-                onChange={(e) => setFormVenta(prev => ({ ...prev, referencia_pago: e.target.value }))}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900 focus:border-transparent"
-                placeholder={formVenta.metodo_pago === 'tarjeta' ? 'AUTH-123456' : 'TRANS-789012'}
-              />
-            </div>
-          )}
-
-          {/* Observaciones */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Observaciones
-            </label>
-            <input
-              type="text"
-              value={formVenta.observaciones}
-              onChange={(e) => setFormVenta(prev => ({ ...prev, observaciones: e.target.value }))}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900 focus:border-transparent"
-              placeholder="Observaciones opcionales"
-            />
-          </div>
-
-          {/* Agregar Productos */}
-          <div className="bg-gray-50 p-4 rounded-lg border border-gray-200">
-            <h4 className="text-sm font-medium text-gray-900 mb-3">Agregar Productos</h4>
-            
-            {/* Buscador de productos */}
-            <div className="relative mb-3">
-              <label className="block text-xs font-medium text-gray-700 mb-1">
-                Buscar Producto (por código o nombre) <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={buscarProducto}
-                onChange={(e) => setBuscarProducto(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900 focus:border-transparent"
-                placeholder="Ej: PROD-000001 o Coca Cola"
-              />
-              
-              {/* Producto seleccionado */}
-              {productoSeleccionado && (
-                <div className="mt-2 p-2 bg-blue-50 border border-blue-200 rounded-lg">
-                  <p className="text-sm font-medium text-blue-900">{productoSeleccionado.nombre_producto}</p>
-                  <p className="text-xs text-blue-600">{productoSeleccionado.codigo_producto} | Stock: {productoSeleccionado.stock_actual}</p>
-                </div>
-              )}
-              
-              {/* Resultados de búsqueda */}
-              {productosFiltrados.length > 0 && (
-                <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto">
-                  {productosFiltrados.map(producto => (
-                    <button
-                      key={producto.id_producto}
-                      onClick={() => seleccionarProducto(producto)}
-                      type="button"
-                      className="w-full px-4 py-2 text-left hover:bg-gray-50 border-b border-gray-100 last:border-0 transition-colors"
-                    >
-                      <div className="font-medium text-sm text-gray-900">{producto.nombre_producto}</div>
-                      <div className="text-xs text-gray-500">{producto.codigo_producto} | Stock: {producto.stock_actual} | {formatearPrecio(producto.precio_venta)}</div>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Formulario de producto seleccionado */}
-            {productoSeleccionado && (
-              <div className="space-y-3">
-                {/* Variante si aplica */}
-                {productoSeleccionado.tiene_variantes && (
-                  <div>
-                    <label className="block text-xs font-medium text-gray-700 mb-1">
-                      Variante <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      value={formProducto.id_variante}
-                      onChange={(e) => setFormProducto(prev => ({ ...prev, id_variante: e.target.value }))}
-                      className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900 focus:border-transparent"
-                    >
-                      <option value="">Seleccione una variante</option>
-                      {variantes.map(v => (
-                        <option key={v.id_variante} value={v.id_variante}>
-                          {v.nombre_variante} - {formatearPrecio(v.precio_final)} - Stock: {v.stock_actual}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium text-gray-700 mb-1">
-                      Cantidad <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="number"
-                      value={formProducto.cantidad}
-                      onChange={(e) => setFormProducto(prev => ({ ...prev, cantidad: e.target.value }))}
-                      min="1"
-                      className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900 focus:border-transparent"
-                      placeholder="0"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-gray-700 mb-1">
-                      Precio Unitario <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="number"
-                      value={formProducto.precio_unitario}
-                      onChange={(e) => setFormProducto(prev => ({ ...prev, precio_unitario: e.target.value }))}
-                      step="0.01"
-                      min="0"
-                      className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900 focus:border-transparent"
-                      placeholder="0.00"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-gray-700 mb-1">
-                      Descuento
-                    </label>
-                    <input
-                      type="number"
-                      value={formProducto.descuento}
-                      onChange={(e) => setFormProducto(prev => ({ ...prev, descuento: e.target.value }))}
-                      step="0.01"
-                      min="0"
-                      className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900 focus:border-transparent"
-                      placeholder="0.00"
-                    />
-                  </div>
-                </div>
-
-                <button
-                  onClick={agregarProducto}
-                  className="w-full px-4 py-2 border border-transparent rounded-lg text-sm font-medium text-white bg-gray-900 hover:bg-gray-800 transition-colors"
-                >
-                  Agregar a la Lista
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Lista de Productos Agregados */}
-          <div>
-            <h4 className="text-sm font-medium text-gray-900 mb-2">
-              Productos Agregados ({productosVenta.length})
-            </h4>
-            {productosVenta.length === 0 ? (
-              <p className="text-sm text-gray-500 text-center py-4 bg-gray-50 rounded-lg">
-                No hay productos agregados
-              </p>
-            ) : (
-              <div className="border border-gray-200 rounded-lg overflow-hidden">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">Producto</th>
-                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">Variante</th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500">Cant.</th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500">P. Unit.</th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500">Desc.</th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500">Subtotal</th>
-                      <th className="px-4 py-2 text-center text-xs font-medium text-gray-500">Acción</th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
-                    {productosVenta.map(producto => (
-                      <tr key={producto.id_temporal}>
-                        <td className="px-4 py-2 text-sm text-gray-900">{producto.nombre_producto}</td>
-                        <td className="px-4 py-2 text-sm text-gray-600">{producto.nombre_variante || '-'}</td>
-                        <td className="px-4 py-2 text-sm text-right text-gray-900">{producto.cantidad}</td>
-                        <td className="px-4 py-2 text-sm text-right text-gray-900">{formatearPrecio(producto.precio_unitario)}</td>
-                        <td className="px-4 py-2 text-sm text-right text-gray-600">{formatearPrecio(producto.descuento)}</td>
-                        <td className="px-4 py-2 text-sm text-right font-medium text-gray-900">{formatearPrecio(producto.subtotal)}</td>
-                        <td className="px-4 py-2 text-center">
-                          <button
-                            onClick={() => eliminarProductoLista(producto.id_temporal)}
-                            className="text-red-600 hover:text-red-800"
-                            title="Eliminar"
-                          >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                            </svg>
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot className="bg-gray-50">
-                    <tr>
-                      <td colSpan="5" className="px-4 py-2 text-right text-xs text-gray-600">
-                        Subtotal:
-                      </td>
-                      <td className="px-4 py-2 text-right text-sm font-medium text-gray-900">
-                        {formatearPrecio(calcularSubtotal())}
-                      </td>
-                      <td></td>
-                    </tr>
-                    <tr>
-                      <td colSpan="5" className="px-4 py-2 text-right text-xs text-gray-600">
-                        Descuento:
-                      </td>
-                      <td className="px-4 py-2 text-right text-sm text-red-600">
-                        - {formatearPrecio(calcularDescuentoTotal())}
-                      </td>
-                      <td></td>
-                    </tr>
-                    <tr>
-                      <td colSpan="5" className="px-4 py-3 text-right text-sm font-semibold text-gray-900">
-                        TOTAL:
-                      </td>
-                      <td className="px-4 py-3 text-right text-base font-bold text-gray-900">
-                        {formatearPrecio(calcularTotal())}
-                      </td>
-                      <td></td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {/* Botones */}
-          <div className="flex justify-end space-x-3 pt-4 border-t border-gray-200">
-            <button
-              onClick={() => setModalOpen(false)}
-              className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
-            >
-              Cancelar
-            </button>
-            <button
-              onClick={handleRegistrarVenta}
-              disabled={guardando || productosVenta.length === 0}
-              className="px-4 py-2 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-gray-900 hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              {guardando ? 'Registrando...' : 'Registrar Venta'}
-            </button>
-          </div>
-        </div>
-      </Modal>
 
       {/* Modal de Detalle de Venta */}
       {modalDetalle && ventaDetalle && (
@@ -1047,43 +506,48 @@ const Ventas = () => {
           title={`Detalle de Venta - ${ventaDetalle.numero_venta}`}
           size="xl"
         >
-          <div className="space-y-4">
+          <div className="space-y-5">
             {/* Información General */}
-            <div className="grid grid-cols-2 gap-4 bg-gray-50 p-4 rounded-lg">
+            <div className="grid grid-cols-2 gap-4 bg-gradient-to-br from-teal-50 via-cyan-50 to-teal-50 p-5 rounded-xl border border-teal-200">
               <div>
-                <p className="text-xs text-gray-500">Cliente</p>
-                <p className="text-sm font-medium text-gray-900">
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Cliente</p>
+                <p className="text-sm font-bold text-gray-900">
                   {ventaDetalle.cliente?.nombre_completo || 'Consumidor Final'}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-gray-500">Fecha</p>
-                <p className="text-sm font-medium text-gray-900">{formatearFecha(ventaDetalle.fecha_venta)}</p>
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Fecha</p>
+                <p className="text-sm font-bold text-gray-900">{formatearFecha(ventaDetalle.fecha_venta)}</p>
               </div>
               <div>
-                <p className="text-xs text-gray-500">Método de Pago</p>
-                <p className="text-sm font-medium text-gray-900">
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Método de Pago</p>
+                <p className="text-sm font-bold text-gray-900">
                   {getNombreMetodoPago(ventaDetalle.metodo_pago)}
                   {ventaDetalle.referencia_pago && (
-                    <span className="text-xs text-gray-500 ml-2">({ventaDetalle.referencia_pago})</span>
+                    <span className="text-xs text-gray-500 ml-2 font-normal">({ventaDetalle.referencia_pago})</span>
                   )}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-gray-500">Usuario</p>
-                <p className="text-sm font-medium text-gray-900">{ventaDetalle.usuario?.nombre_completo}</p>
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Usuario</p>
+                <p className="text-sm font-bold text-gray-900">{ventaDetalle.usuario?.nombre_completo}</p>
               </div>
               <div>
-                <p className="text-xs text-gray-500">Estado</p>
-                <span className={`inline-flex px-2 py-1 text-xs rounded-full ${
-                  ventaDetalle.activo ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-600'
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Estado</p>
+                <span className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-full ${
+                  ventaDetalle.activo 
+                    ? 'bg-gradient-to-r from-teal-50 to-cyan-50 text-[#16C79A] border border-teal-200' 
+                    : 'bg-gradient-to-r from-red-50 to-rose-50 text-red-600 border border-red-200'
                 }`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${
+                    ventaDetalle.activo ? 'bg-gradient-to-br from-[#16C79A] to-teal-600' : 'bg-red-500'
+                  }`}></span>
                   {ventaDetalle.activo ? 'Activa' : 'Anulada'}
                 </span>
               </div>
               {ventaDetalle.observaciones && (
                 <div className="col-span-2">
-                  <p className="text-xs text-gray-500">Observaciones</p>
+                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Observaciones</p>
                   <p className="text-sm text-gray-900">{ventaDetalle.observaciones}</p>
                 </div>
               )}
@@ -1091,63 +555,64 @@ const Ventas = () => {
 
             {/* Detalle de Productos */}
             <div>
-              <h4 className="text-sm font-medium text-gray-900 mb-2">
+              <h4 className="text-sm font-bold text-[#19456B] mb-3 flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-gradient-to-br from-[#16C79A] to-teal-600 rounded-full"></span>
                 Productos ({ventaDetalle.cantidad_items})
               </h4>
-              <div className="border border-gray-200 rounded-lg overflow-hidden">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
+              <div className="border border-teal-100 rounded-xl overflow-hidden">
+                <table className="min-w-full divide-y divide-teal-100">
+                  <thead className="bg-gradient-to-r from-teal-50 via-cyan-50 to-teal-50">
                     <tr>
-                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">Producto</th>
-                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">Variante</th>
-                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">Lote</th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500">Cant.</th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500">P. Unit.</th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500">Desc.</th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500">Subtotal</th>
+                      <th className="px-4 py-3 text-left text-xs font-bold text-[#19456B] uppercase">Producto</th>
+                      <th className="px-4 py-3 text-left text-xs font-bold text-[#19456B] uppercase">Variante</th>
+                      <th className="px-4 py-3 text-left text-xs font-bold text-[#19456B] uppercase">Lote</th>
+                      <th className="px-4 py-3 text-right text-xs font-bold text-[#19456B] uppercase">Cant.</th>
+                      <th className="px-4 py-3 text-right text-xs font-bold text-[#19456B] uppercase">P. Unit.</th>
+                      <th className="px-4 py-3 text-right text-xs font-bold text-[#19456B] uppercase">Desc.</th>
+                      <th className="px-4 py-3 text-right text-xs font-bold text-[#19456B] uppercase">Subtotal</th>
                     </tr>
                   </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
+                  <tbody className="bg-white divide-y divide-teal-50">
                     {ventaDetalle.detalles?.map(detalle => (
-                      <tr key={detalle.id_detalle_venta}>
-                        <td className="px-4 py-2 text-sm text-gray-900">
+                      <tr key={detalle.id_detalle_venta} className="hover:bg-gradient-to-r hover:from-teal-50/30 hover:to-cyan-50/30 transition-colors">
+                        <td className="px-4 py-3 text-sm text-gray-900 font-medium">
                           {detalle.producto?.nombre_producto}
                         </td>
-                        <td className="px-4 py-2 text-sm text-gray-600">
+                        <td className="px-4 py-3 text-sm text-gray-600">
                           {detalle.variante?.nombre_variante || '-'}
                         </td>
-                        <td className="px-4 py-2 text-xs text-gray-500 font-mono">
+                        <td className="px-4 py-3 text-xs text-gray-500 font-mono">
                           {detalle.lote?.numero_lote || '-'}
                         </td>
-                        <td className="px-4 py-2 text-sm text-right text-gray-900">{detalle.cantidad}</td>
-                        <td className="px-4 py-2 text-sm text-right text-gray-900">{formatearPrecio(detalle.precio_unitario)}</td>
-                        <td className="px-4 py-2 text-sm text-right text-gray-600">{formatearPrecio(detalle.descuento)}</td>
-                        <td className="px-4 py-2 text-sm text-right font-medium text-gray-900">{formatearPrecio(detalle.subtotal)}</td>
+                        <td className="px-4 py-3 text-sm text-right text-gray-900 font-semibold">{detalle.cantidad}</td>
+                        <td className="px-4 py-3 text-sm text-right text-gray-900">{formatearPrecio(detalle.precio_unitario)}</td>
+                        <td className="px-4 py-3 text-sm text-right text-gray-600">{formatearPrecio(detalle.descuento)}</td>
+                        <td className="px-4 py-3 text-sm text-right font-bold text-gray-900">{formatearPrecio(detalle.subtotal)}</td>
                       </tr>
                     ))}
                   </tbody>
-                  <tfoot className="bg-gray-50">
+                  <tfoot className="bg-gradient-to-r from-teal-50/50 via-cyan-50/50 to-teal-50/50">
                     <tr>
-                      <td colSpan="6" className="px-4 py-2 text-right text-xs text-gray-600">
+                      <td colSpan="6" className="px-4 py-3 text-right text-sm font-semibold text-gray-600">
                         Subtotal:
                       </td>
-                      <td className="px-4 py-2 text-right text-sm font-medium text-gray-900">
+                      <td className="px-4 py-3 text-right text-sm font-bold text-gray-900">
                         {formatearPrecio(ventaDetalle.subtotal)}
                       </td>
                     </tr>
                     <tr>
-                      <td colSpan="6" className="px-4 py-2 text-right text-xs text-gray-600">
+                      <td colSpan="6" className="px-4 py-3 text-right text-sm font-semibold text-gray-600">
                         Descuento:
                       </td>
-                      <td className="px-4 py-2 text-right text-sm text-red-600">
+                      <td className="px-4 py-3 text-right text-sm font-bold text-red-600">
                         - {formatearPrecio(ventaDetalle.descuento)}
                       </td>
                     </tr>
-                    <tr>
-                      <td colSpan="6" className="px-4 py-3 text-right text-sm font-semibold text-gray-900">
+                    <tr className="border-t-2 border-teal-200">
+                      <td colSpan="6" className="px-4 py-4 text-right text-base font-bold text-[#19456B]">
                         TOTAL:
                       </td>
-                      <td className="px-4 py-3 text-right text-base font-bold text-gray-900">
+                      <td className="px-4 py-4 text-right text-xl font-bold text-[#16C79A]">
                         {formatearPrecio(ventaDetalle.total_venta)}
                       </td>
                     </tr>
@@ -1172,64 +637,76 @@ const Ventas = () => {
           title={`Registrar Devolución - ${ventaDevolucion.numero_venta}`}
           size="xl"
         >
-          <div className="space-y-4">
+          <div className="space-y-5">
             {/* Info de la venta */}
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-              <p className="text-sm text-blue-900">
-                <strong>Cliente:</strong> {ventaDevolucion.cliente?.nombre_completo || 'Consumidor Final'} | 
-                <strong> Fecha:</strong> {formatearFecha(ventaDevolucion.fecha_venta)} | 
-                <strong> Total:</strong> {formatearPrecio(ventaDevolucion.total_venta)}
-              </p>
+            <div className="bg-gradient-to-br from-blue-50 via-cyan-50 to-blue-50 border border-blue-200 rounded-xl p-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center shadow-md">
+                  <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm text-blue-900 font-medium">
+                    <strong>Cliente:</strong> {ventaDevolucion.cliente?.nombre_completo || 'Consumidor Final'}
+                  </p>
+                  <p className="text-xs text-blue-700 mt-1">
+                    <strong>Fecha:</strong> {formatearFecha(ventaDevolucion.fecha_venta)} | 
+                    <strong> Total:</strong> {formatearPrecio(ventaDevolucion.total_venta)}
+                  </p>
+                </div>
+              </div>
             </div>
 
             {/* Motivo */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
                 Motivo de Devolución <span className="text-red-500">*</span>
               </label>
               <textarea
                 value={motivoDevolucion}
                 onChange={(e) => setMotivoDevolucion(e.target.value)}
-                rows="2"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900 focus:border-transparent"
-                placeholder="Ej: Producto defectuoso, error en pedido..."
+                rows="3"
+                className="w-full px-4 py-2.5 border border-teal-200 rounded-xl focus:ring-2 focus:ring-[#16C79A] focus:border-transparent transition-all duration-200"
+                placeholder="Ej: Producto defectuoso, error en pedido, cliente insatisfecho..."
               />
             </div>
 
             {/* Productos de la venta */}
             <div>
-              <h4 className="text-sm font-medium text-gray-900 mb-2">
+              <h4 className="text-sm font-bold text-[#19456B] mb-3 flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-gradient-to-br from-[#16C79A] to-teal-600 rounded-full"></span>
                 Productos a Devolver
               </h4>
-              <div className="border border-gray-200 rounded-lg overflow-hidden">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
+              <div className="border border-teal-100 rounded-xl overflow-hidden">
+                <table className="min-w-full divide-y divide-teal-100">
+                  <thead className="bg-gradient-to-r from-teal-50 via-cyan-50 to-teal-50">
                     <tr>
-                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">Producto</th>
-                      <th className="px-4 py-2 text-left text-xs font-medium text-gray-500">Variante</th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500">Vendido</th>
-                      <th className="px-4 py-2 text-right text-xs font-medium text-gray-500">Devolver</th>
+                      <th className="px-4 py-3 text-left text-xs font-bold text-[#19456B] uppercase">Producto</th>
+                      <th className="px-4 py-3 text-left text-xs font-bold text-[#19456B] uppercase">Variante</th>
+                      <th className="px-4 py-3 text-right text-xs font-bold text-[#19456B] uppercase">Vendido</th>
+                      <th className="px-4 py-3 text-right text-xs font-bold text-[#19456B] uppercase">Devolver</th>
                     </tr>
                   </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
+                  <tbody className="bg-white divide-y divide-teal-50">
                     {ventaDevolucion.detalles?.map(detalle => (
-                      <tr key={detalle.id_detalle_venta}>
-                        <td className="px-4 py-2 text-sm text-gray-900">
+                      <tr key={detalle.id_detalle_venta} className="hover:bg-gradient-to-r hover:from-teal-50/30 hover:to-cyan-50/30 transition-colors">
+                        <td className="px-4 py-3 text-sm text-gray-900 font-medium">
                           {detalle.producto?.nombre_producto}
                         </td>
-                        <td className="px-4 py-2 text-sm text-gray-600">
+                        <td className="px-4 py-3 text-sm text-gray-600">
                           {detalle.variante?.nombre_variante || '-'}
                         </td>
-                        <td className="px-4 py-2 text-sm text-right text-gray-900">
+                        <td className="px-4 py-3 text-sm text-right text-gray-900 font-semibold">
                           {detalle.cantidad}
                         </td>
-                        <td className="px-4 py-2 text-right">
+                        <td className="px-4 py-3 text-right">
                           <input
                             type="number"
                             min="0"
                             max={detalle.cantidad}
                             onChange={(e) => handleCantidadDevolver(detalle.id_detalle_venta, e.target.value)}
-                            className="w-20 px-2 py-1 text-sm border border-gray-300 rounded focus:ring-2 focus:ring-gray-900 focus:border-transparent text-right"
+                            className="w-24 px-3 py-2 text-sm border border-teal-200 rounded-lg focus:ring-2 focus:ring-[#16C79A] focus:border-transparent text-right transition-all duration-200"
                             placeholder="0"
                           />
                         </td>
@@ -1241,7 +718,7 @@ const Ventas = () => {
             </div>
 
             {/* Botones */}
-            <div className="flex justify-end space-x-3 pt-4 border-t border-gray-200">
+            <div className="flex justify-end gap-3 pt-4 border-t border-teal-100">
               <button
                 onClick={() => {
                   setModalDevolucion(false);
@@ -1249,14 +726,14 @@ const Ventas = () => {
                   setProductosDevolver([]);
                   setMotivoDevolucion('');
                 }}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                className="px-5 py-2.5 border border-teal-200 rounded-xl text-sm font-medium text-[#19456B] hover:bg-gradient-to-r hover:from-teal-50 hover:to-cyan-50 transition-all duration-200"
               >
                 Cancelar
               </button>
               <button
                 onClick={handleRegistrarDevolucion}
                 disabled={guardando || productosDevolver.length === 0}
-                className="px-4 py-2 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="px-5 py-2.5 border border-transparent rounded-xl text-sm font-medium text-white bg-gradient-to-r from-amber-500 to-amber-600 hover:shadow-lg hover:shadow-amber-500/30 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
               >
                 {guardando ? 'Registrando...' : 'Registrar Devolución'}
               </button>
@@ -1271,28 +748,48 @@ const Ventas = () => {
           isOpen={true}
           onClose={() => setConfirmAnular(null)}
           title="Confirmar Anulación"
-          size="sm"
+          size="md"
         >
-          <div className="space-y-4">
-            <p className="text-sm text-gray-600">
-              ¿Estás seguro de que deseas anular la venta{' '}
-              <span className="font-semibold">{confirmAnular.numero_venta}</span>?
-            </p>
-            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-              <p className="text-sm text-amber-800">
-                <strong>Importante:</strong> El inventario NO será revertido. Para recuperar inventario, debe registrar una devolución.
-              </p>
+          <div className="space-y-5">
+            <div className="flex items-start gap-4">
+              <div className="w-12 h-12 bg-gradient-to-br from-red-100 to-red-50 rounded-xl flex items-center justify-center flex-shrink-0">
+                <svg className="w-6 h-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+              </div>
+              <div className="flex-1">
+                <h3 className="text-base font-bold text-gray-900 mb-2">¿Confirmar anulación de venta?</h3>
+                <p className="text-sm text-gray-600">
+                  Estás a punto de anular la venta{' '}
+                  <span className="font-semibold text-gray-900">{confirmAnular.numero_venta}</span>
+                </p>
+              </div>
             </div>
-            <div className="flex justify-end space-x-3 pt-4">
+
+            <div className="bg-gradient-to-br from-amber-50 via-yellow-50 to-amber-50 border border-amber-200 rounded-xl p-4">
+              <div className="flex items-start gap-3">
+                <svg className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+                  <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                </svg>
+                <div>
+                  <p className="text-sm font-semibold text-amber-900 mb-1">Importante:</p>
+                  <p className="text-sm text-amber-800">
+                    El inventario NO será revertido automáticamente. Para recuperar el inventario, debe registrar una devolución por separado.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-4">
               <button
                 onClick={() => setConfirmAnular(null)}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+                className="px-5 py-2.5 border border-teal-200 rounded-xl text-sm font-medium text-[#19456B] hover:bg-gradient-to-r hover:from-teal-50 hover:to-cyan-50 transition-all duration-200"
               >
                 Cancelar
               </button>
               <button
                 onClick={confirmarAnulacion}
-                className="px-4 py-2 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700 transition-colors"
+                className="px-5 py-2.5 border border-transparent rounded-xl text-sm font-medium text-white bg-gradient-to-r from-red-500 to-red-600 hover:shadow-lg hover:shadow-red-500/30 transition-all duration-200"
               >
                 Anular Venta
               </button>

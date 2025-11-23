@@ -52,7 +52,7 @@ def create_app(config_name='development'):
         # Crear todas las tablas
         db.create_all()
         
-        print("✅ Modelos cargados correctamente")
+        print("Modelos cargados correctamente")
         
         # Registrar blueprints
         from app.routes.auth import bp as auth_bp
@@ -82,7 +82,7 @@ def create_app(config_name='development'):
         app.register_blueprint(reportes_bp)
         app.register_blueprint(pos_bp)
         
-        print("✅ Rutas registradas correctamente")
+        print("Rutas registradas correctamente")
     
     # Ruta de prueba
     @app.route('/')

@@ -23,11 +23,13 @@ function App() {
           {/* Ruta pública */}
           <Route path="/login" element={<Login />} />
 
-          {/* Rutas protegidas con Layout */}
+          {/* ==================== RUTAS PARA ADMIN Y EMPLEADO ==================== */}
+          
+          {/* Dashboard - Admin y Empleado */}
           <Route
             path="/dashboard"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute rolesPermitidos={[1, 2]}>
                 <Layout>
                   <Dashboard />
                 </Layout>
@@ -35,54 +37,23 @@ function App() {
             }
           />
 
-          <Route
-            path="/categorias"
-            element={
-              <ProtectedRoute requireAdmin={true}>
-                <Layout>
-                  <Categorias />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
-
-          <Route
-            path="/clientes"
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <Clientes />
-                </Layout>
-              </ProtectedRoute>
-            }
-          />
-
+          {/* POS - Admin y Empleado */}
           <Route 
-            path="/proveedores" 
+            path="/pos" 
             element={
-              <ProtectedRoute>
+              <ProtectedRoute rolesPermitidos={[1, 2]}>
                 <Layout>
-                  <Proveedores />
+                  <POS />
                 </Layout>
               </ProtectedRoute>
             } 
           />
 
-          <Route 
-            path="/empleados" 
-            element={
-              <ProtectedRoute>
-                <Layout>
-                  <Empleados />
-                </Layout>
-              </ProtectedRoute>
-            } 
-          />
-
+          {/* Productos - Admin y Empleado */}
           <Route 
             path="/productos" 
             element={
-              <ProtectedRoute>
+              <ProtectedRoute rolesPermitidos={[1, 2]}>
                 <Layout>
                   <Productos />
                 </Layout>
@@ -90,32 +61,35 @@ function App() {
             } 
           />
 
-          <Route 
-            path="/compras" 
+          {/* Clientes - Admin y Empleado */}
+          <Route
+            path="/clientes"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute rolesPermitidos={[1, 2]}>
                 <Layout>
-                  <Compras />
+                  <Clientes />
                 </Layout>
               </ProtectedRoute>
-            } 
+            }
           />
 
+          {/* Ventas - Admin y Empleado */}
           <Route 
             path="/ventas" 
             element={
-              <ProtectedRoute>
+              <ProtectedRoute rolesPermitidos={[1, 2]}>
                 <Layout>
                   <Ventas />
                 </Layout>
               </ProtectedRoute>
             } 
           />
-          
+
+          {/* Caja - Admin y Empleado */}
           <Route 
             path="/caja" 
             element={
-              <ProtectedRoute>
+              <ProtectedRoute rolesPermitidos={[1, 2]}>
                 <Layout>
                   <Caja />
                 </Layout>
@@ -123,22 +97,63 @@ function App() {
             } 
           />
 
-          <Route 
-            path="/reportes" 
-              element={
-              <ProtectedRoute>
+          {/* ==================== RUTAS SOLO PARA ADMIN ==================== */}
+
+          {/* Categorías - Solo Admin */}
+          <Route
+            path="/categorias"
+            element={
+              <ProtectedRoute rolesPermitidos={[1]}>
                 <Layout>
-                  <Reportes />
+                  <Categorias />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Proveedores - Solo Admin */}
+          <Route 
+            path="/proveedores" 
+            element={
+              <ProtectedRoute rolesPermitidos={[1]}>
+                <Layout>
+                  <Proveedores />
                 </Layout>
               </ProtectedRoute>
             } 
           />
+
+          {/* Empleados - Solo Admin */}
           <Route 
-            path="/pos" 
-              element={
-              <ProtectedRoute>
+            path="/empleados" 
+            element={
+              <ProtectedRoute rolesPermitidos={[1]}>
                 <Layout>
-                  <POS />
+                  <Empleados />
+                </Layout>
+              </ProtectedRoute>
+            } 
+          />
+
+          {/* Compras - Solo Admin */}
+          <Route 
+            path="/compras" 
+            element={
+              <ProtectedRoute rolesPermitidos={[1]}>
+                <Layout>
+                  <Compras />
+                </Layout>
+              </ProtectedRoute>
+            } 
+          />
+
+          {/* Reportes - Solo Admin */}
+          <Route 
+            path="/reportes" 
+            element={
+              <ProtectedRoute rolesPermitidos={[1]}>
+                <Layout>
+                  <Reportes />
                 </Layout>
               </ProtectedRoute>
             } 

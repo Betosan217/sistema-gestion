@@ -13,6 +13,22 @@ export default defineConfig({
         secure: false,
       }
     }
-  }
-  
+  },
+  // Configuración para el build de producción
+  build: {
+    outDir: 'dist',
+    assetsDir: 'assets',
+    sourcemap: false,
+    // Optimizaciones
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+          'flowbite': ['flowbite', 'flowbite-react']
+        }
+      }
+    }
+  },
+  // Para que funcione correctamente en Electron
+  base: './'
 })

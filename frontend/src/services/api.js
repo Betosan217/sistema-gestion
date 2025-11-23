@@ -1,10 +1,25 @@
 /**
  * Configuración centralizada de Axios para peticiones HTTP
+ * MODIFICADO PARA SOPORTAR ELECTRON
  */
 import axios from 'axios';
 
+// Detectar si estamos en Electron o en desarrollo
+const isElectron = navigator.userAgent.includes('Electron');
+const isDevelopment = import.meta.env.DEV;
+
 // URL base del backend Flask
-const API_BASE_URL = 'http://127.0.0.1:5000';
+// En Electron siempre usa localhost:5000
+// En desarrollo web usa localhost:5000
+const API_BASE_URL = isElectron || !isDevelopment 
+  ? 'http://127.0.0.1:5000'
+  : 'http://127.0.0.1:5000';
+
+console.log('🔧 API Configuration:', {
+  isElectron,
+  isDevelopment,
+  API_BASE_URL
+});
 
 // Crear instancia de axios con configuración por defecto
 const api = axios.create({

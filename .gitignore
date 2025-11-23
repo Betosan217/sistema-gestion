@@ -1,6 +1,16 @@
 # ============================================
 # FRONTEND (React/Vite)
 # ============================================
+# Dependencias
+node_modules/
+frontend/node_modules/
+
+# Build del frontend
+frontend/dist/
+frontend/dist-ssr/
+dist/
+dist-ssr/
+
 # Logs
 logs
 *.log
@@ -10,9 +20,7 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
+# Archivos locales
 *.local
 
 # Editor directories and files
@@ -41,8 +49,9 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.so
+*.pyc
 
-# Variables de entorno (CRÍTICO)
+# Variables de entorno (CRÍTICO - NO SUBIR)
 backend/.env
 .env
 *.env
@@ -54,14 +63,38 @@ backend/*.sqlite3
 *.db
 *.sqlite
 
-# Archivos de IDEs
-*.pyc
+# Archivos de IDEs y testing
 .pytest_cache/
 .coverage
 htmlcov/
+
+# ============================================
+# ELECTRON
+# ============================================
+# Dependencias de Electron
+electron/node_modules/
+
+# Build de PyInstaller (ejecutable del backend)
+dist/
+build/
+*.spec.backup
+
+# Instaladores generados (NO SUBIR - son muy pesados)
+dist-installers/
+*.exe
+*.dmg
+*.AppImage
+*.deb
+*.rpm
+
+# Archivos temporales de Electron Builder
+out/
+release/
 
 # ============================================
 # GENERAL
 # ============================================
 .DS_Store
 Thumbs.db
+*.tmp
+*.temp
