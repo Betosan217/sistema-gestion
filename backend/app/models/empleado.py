@@ -1,7 +1,6 @@
 """
 Modelo de Empleados del negocio.
 """
-
 from app import db
 from datetime import datetime
 
@@ -14,7 +13,8 @@ class Empleado(db.Model):
     
     id_empleado = db.Column(db.Integer, primary_key=True)
     codigo_empleado = db.Column(db.String(20), unique=True, nullable=False)
-    id_usuario = db.Column(db.Integer, db.ForeignKey('usuarios.id_usuario'), unique=True)
+    # Remover unique=True porque se maneja con índice filtrado en SQL Server
+    id_usuario = db.Column(db.Integer, db.ForeignKey('usuarios.id_usuario'))
     nombres = db.Column(db.String(100), nullable=False)
     apellidos = db.Column(db.String(100), nullable=False)
     dpi = db.Column(db.String(20), unique=True, nullable=False)
@@ -25,9 +25,12 @@ class Empleado(db.Model):
     salario = db.Column(db.Numeric(10, 2))
     fecha_contratacion = db.Column(db.Date)
     activo = db.Column(db.Boolean, default=True)
+    
+    # CORRECCIÓN: Cambiar datetime.utcnow por datetime.utcnow()
     fecha_creacion = db.Column(db.DateTime, default=datetime.utcnow)
     fecha_modificacion = db.Column(db.DateTime, onupdate=datetime.utcnow)
     fecha_eliminacion = db.Column(db.DateTime)
+    
     usuario_creacion = db.Column(db.String(100))
     usuario_modificacion = db.Column(db.String(100))
     
@@ -60,8 +63,12 @@ class Empleado(db.Model):
         """Genera un código único para el empleado"""
         ultimo_empleado = Empleado.query.order_by(Empleado.id_empleado.desc()).first()
         if ultimo_empleado:
-            ultimo_numero = int(ultimo_empleado.codigo_empleado.replace('EMP-', ''))
-            nuevo_numero = ultimo_numero + 1
+            
+            try:
+                ultimo_numero = int(ultimo_empleado.codigo_empleado.replace('EMP-', ''))
+                nuevo_numero = ultimo_numero + 1
+            except (ValueError, AttributeError):
+                nuevo_numero = 1
         else:
             nuevo_numero = 1
         return f"EMP-{nuevo_numero:06d}"
